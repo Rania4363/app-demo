@@ -4,6 +4,28 @@ pipeline {
   stages {
     stage('Checkout') { steps { checkout scm } }
 
+    stage('Gitleaks') {
+      steps {
+        sh '''
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/path \
+            zricethezav/gitleaks:latest detect --source=/path \
+            --report-format json --report-path /path/gitleaks-report.json \
+            --exit-code 1
+        '''
+      }
+    }
+
+    stage('KICS') {
+      steps {
+        sh '''
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/path \
+            checkmarx/kics:latest scan -p /path \
+            -o /path/kics-results --report-formats json \
+            --fail-on high
+        '''
+      }
+    }
+
     stage('Tests unitaires') {
       steps {
         sh '''
@@ -45,7 +67,7 @@ pipeline {
     }
   }
   post {
-    always  { archiveArtifacts artifacts: 'coverage.xml', allowEmptyArchive: true }
+    always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**', allowEmptyArchive: true }
     failure { echo 'Pipeline en échec' }
   }
 }
