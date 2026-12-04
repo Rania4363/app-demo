@@ -27,6 +27,7 @@ pipeline {
               -v "$PWD":/usr/src \
               sonarsource/sonar-scanner-cli \
               -Dsonar.projectKey=app-demo \
+              -Dsonar.working.directory=/usr/src/.scannerwork \
               -Dsonar.sources=. \
               -Dsonar.exclusions=test_app.py \
               -Dsonar.python.coverage.reportPaths=coverage.xml
