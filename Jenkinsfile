@@ -22,6 +22,8 @@ pipeline {
             docker run --rm --user "$(id -u):$(id -g)" \
               -e SONAR_HOST_URL="$SONAR_HOST_URL" \
               -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" \
+              -e SONAR_USER_HOME=/sonar-cache \
+              -v /var/lib/jenkins/sonar-cache:/sonar-cache \
               -v "$PWD":/usr/src \
               sonarsource/sonar-scanner-cli \
               -Dsonar.projectKey=app-demo \
