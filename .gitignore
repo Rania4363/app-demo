@@ -1,0 +1,6 @@
+.scannerwork/
+coverage.xml
+.pytest_cache/
+__pycache__/
+gitleaks-report.json
+kics-results/
