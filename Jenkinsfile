@@ -28,7 +28,7 @@ pipeline {
 
     stage('Dependency-Check') {
       steps {
-        withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY')]) {
+        withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY'), usernamePassword(credentialsId: 'ossindex', usernameVariable: 'OSS_USER', passwordVariable: 'OSS_TOKEN')]) {
           sh '''
             mkdir -p dc-report
             docker run --rm --user "$(id -u):$(id -g)" \
@@ -37,6 +37,8 @@ pipeline {
               owasp/dependency-check:latest \
               --scan /src --format HTML --format JSON --out /src/dc-report \
               --nvdApiKey "$NVD_KEY" --enableExperimental \
+              --ossIndexUsername "$OSS_USER" --ossIndexPassword "$OSS_TOKEN" \
+              --ossIndexUrl https://api.guide.sonatype.com --disableOssIndexCache \
               --failOnCVSS 7
           '''
         }
