@@ -26,6 +26,23 @@ pipeline {
       }
     }
 
+    stage('Dependency-Check') {
+      steps {
+        withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY')]) {
+          sh '''
+            mkdir -p dc-report
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$PWD":/src \
+              -v /var/lib/jenkins/dc-data:/usr/share/dependency-check/data \
+              owasp/dependency-check:latest \
+              --scan /src --format HTML --format JSON --out /src/dc-report \
+              --nvdApiKey "$NVD_KEY" --enableExperimental \
+              --failOnCVSS 7
+          '''
+        }
+      }
+    }
+
     stage('Tests unitaires') {
       steps {
         sh '''
@@ -74,7 +91,7 @@ pipeline {
     }
   }
   post {
-    always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**', allowEmptyArchive: true }
+    always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**, dc-report/**', allowEmptyArchive: true }
     failure { echo 'Pipeline en échec' }
   }
 }

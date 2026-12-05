@@ -4,3 +4,4 @@ coverage.xml
 __pycache__/
 gitleaks-report.json
 kics-results/
+dc-report/
