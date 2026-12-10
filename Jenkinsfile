@@ -91,6 +91,61 @@ pipeline {
         }
       }
     }
+    stage('Hadolint') {
+      steps {
+        sh 'docker run --rm -i hadolint/hadolint:v2.12.0 hadolint --failure-threshold warning - < Dockerfile'
+      }
+    }
+    stage('Build image') {
+      steps {
+        sh 'docker build --pull -t ghcr.io/rania4363/app-demo:$GIT_COMMIT .'
+      }
+    }
+    stage('SBOM Syft') {
+      steps {
+        sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/syft:v1.33.0 docker:ghcr.io/rania4363/app-demo:$GIT_COMMIT -o cyclonedx-json > sbom.cdx.json'
+        archiveArtifacts artifacts: 'sbom.cdx.json'
+      }
+    }
+    stage('Trivy') {
+      steps {
+        sh '''
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /var/lib/jenkins/trivy-cache:/root/.cache aquasec/trivy:0.76.2 image "$@"
+          }
+          IMG=ghcr.io/rania4363/app-demo:$GIT_COMMIT
+          trivy --severity HIGH,CRITICAL $IMG > trivy-report.txt
+          cat trivy-report.txt
+          trivy --severity CRITICAL --ignore-unfixed --exit-code 1 $IMG
+        '''
+      }
+      post { always { archiveArtifacts artifacts: 'trivy-report.txt', allowEmptyArchive: true } }
+    }
+    stage('Push et signature') {
+      when { anyOf { branch 'dev'; branch 'main' } }
+      steps {
+        withCredentials([
+          usernamePassword(credentialsId: 'ghcr-token', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN'),
+          file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY'),
+          string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')
+        ]) {
+          sh '''
+            export DOCKER_CONFIG="$(mktemp -d)"
+            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+            IMG=ghcr.io/rania4363/app-demo:$GIT_COMMIT
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_USER" --password-stdin
+            docker push $IMG
+            REF=$(docker inspect --format='{{index .RepoDigests 0}}' $IMG)
+            echo "Image signee : $REF"
+            docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp \
+              -e DOCKER_CONFIG=/docker -e COSIGN_PASSWORD \
+              -v "$DOCKER_CONFIG":/docker -v "$COSIGN_KEY":/cosign.key:ro \
+              ghcr.io/sigstore/cosign/cosign:v3.1.3 sign --yes --key /cosign.key $REF
+          '''
+        }
+      }
+    }
   }
   post {
     always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**, dc-report/**', allowEmptyArchive: true }
