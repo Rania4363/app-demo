@@ -1,17 +1,9 @@
 FROM python:3.12-slim
-
 WORKDIR /app
-
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-RUN useradd --create-home --uid 10001 appuser
+RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
 COPY app.py .
-
-USER appuser
+RUN useradd -l -r -u 10001 appuser
+USER 10001
 EXPOSE 5000
-
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/')" || exit 1
-
-CMD ["python", "app.py"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
