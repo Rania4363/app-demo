@@ -165,6 +165,28 @@ pipeline {
         }
       }
     }
+    stage('DAST OWASP ZAP') {
+      when { branch 'main' }
+      steps {
+        sleep time: 4, unit: 'MINUTES'   // laisse Argo CD deployer
+        script {
+          sh 'mkdir -p zap-report && chmod 777 zap-report'
+          def code = sh(returnStatus: true, script: '''
+            docker run --rm -v "$WORKSPACE/zap-report":/zap/wrk:rw \
+              ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+              -t http://192.168.192.167:30080 -r rapport-zap.html
+          ''')
+          if (code != 0 && code != 2) {
+            error("ZAP : echec du scan (code ${code})")
+          }
+        }
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'zap-report/rapport-zap.html', allowEmptyArchive: true
+        }
+      }
+    }
   }
   post {
     always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**, dc-report/**', allowEmptyArchive: true }
