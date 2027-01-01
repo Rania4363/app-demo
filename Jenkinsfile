@@ -191,6 +191,10 @@ pipeline {
   }
   post {
     always  { archiveArtifacts artifacts: 'coverage.xml, gitleaks-report.json, kics-results/**, dc-report/**', allowEmptyArchive: true }
-    failure { echo 'Pipeline en échec' }
+    failure {
+      mail to: 'raniasorkah@gmail.com',
+           subject: "Echec : ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+           body: "Le pipeline a echoue.\nLogs : ${env.BUILD_URL}console"
+    }
   }
 }
