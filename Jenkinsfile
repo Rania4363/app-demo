@@ -168,6 +168,7 @@ pipeline {
     stage('DAST OWASP ZAP') {
       when { branch 'main' }
       steps {
+        sleep(time: 4, unit: 'MINUTES')
         sleep time: 4, unit: 'MINUTES'   // laisse Argo CD deployer
         script {
           sh 'mkdir -p zap-report && chmod 777 zap-report && cp zap-rules.conf zap-report/'
@@ -185,6 +186,26 @@ pipeline {
         always {
           archiveArtifacts artifacts: 'zap-report/rapport-zap.html', allowEmptyArchive: true
           sh 'rm -rf zap-report'
+        }
+      }
+    }
+    stage('Promotion production') {
+      when { branch 'main' }
+      steps {
+        withCredentials([sshUserPrivateKey(credentialsId: 'gitops-key', keyFileVariable: 'KEY')]) {
+          sh '''
+            set -e
+            export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+            DIR=$(mktemp -d)
+            git clone git@github.com:Rania4363/gitops-config.git "$DIR"
+            cd "$DIR"
+            sed -i "s|image: ghcr.io/rania4363/app-demo:.*|image: ghcr.io/rania4363/app-demo:$GIT_COMMIT|" prod/deployment.yaml
+            git config user.name "jenkins"
+            git config user.email "jenkins@localhost"
+            git diff --quiet || git commit -am "Promotion production app-demo $GIT_COMMIT"
+            git push origin main
+            rm -rf "$DIR"
+          '''
         }
       }
     }
