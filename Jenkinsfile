@@ -184,6 +184,7 @@ pipeline {
       post {
         always {
           archiveArtifacts artifacts: 'zap-report/rapport-zap.html', allowEmptyArchive: true
+          sh 'rm -rf zap-report'
         }
       }
     }
