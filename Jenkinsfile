@@ -170,11 +170,11 @@ pipeline {
       steps {
         sleep time: 4, unit: 'MINUTES'   // laisse Argo CD deployer
         script {
-          sh 'mkdir -p zap-report && chmod 777 zap-report'
+          sh 'mkdir -p zap-report && chmod 777 zap-report && cp zap-rules.conf zap-report/'
           def code = sh(returnStatus: true, script: '''
             docker run --rm -v "$WORKSPACE/zap-report":/zap/wrk:rw \
               ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
-              -t http://192.168.192.167:30080 -r rapport-zap.html
+              -t http://192.168.192.167:30080 -c zap-rules.conf -r rapport-zap.html
           ''')
           if (code != 0 && code != 2) {
             error("ZAP : echec du scan (code ${code})")
